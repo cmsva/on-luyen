@@ -7,31 +7,14 @@ const pasteBox = document.getElementById("pasteBox");
 const jsonInput = document.getElementById("jsonInput");
 const submitJsonBtn = document.getElementById("submitJsonBtn");
 
-// Elements chuyển đổi giữa màn hình chính & Cài đặt AI
-const mainView = document.getElementById("mainView");
-const aiSettingsView = document.getElementById("aiSettingsView");
+// Elements mở tab Cài đặt AI Gateway riêng (tránh mất dữ liệu khi copy/paste chuyển tab)
 const toggleSettingsViewBtn = document.getElementById("toggleSettingsViewBtn");
 const openAiSettingsInlineBtn = document.getElementById("openAiSettingsInlineBtn");
-const backToMainBtn = document.getElementById("backToMainBtn");
 
 // Elements Hỏi AI nhanh trên màn hình chính
 const aiConfigSummary = document.getElementById("aiConfigSummary");
 const askAiBtn = document.getElementById("askAiBtn");
 const aiJobStatus = document.getElementById("aiJobStatus");
-
-// Elements Cài đặt AI Gateway
-const aiProviderSelect = document.getElementById("aiProviderSelect");
-const aiAuthBearerBtn = document.getElementById("aiAuthBearerBtn");
-const aiAuthApiKeyBtn = document.getElementById("aiAuthApiKeyBtn");
-const aiBaseUrlInput = document.getElementById("aiBaseUrlInput");
-const aiApiKeyInput = document.getElementById("aiApiKeyInput");
-const toggleApiKeyBtn = document.getElementById("toggleApiKeyBtn");
-const loadModelsBtn = document.getElementById("loadModelsBtn");
-const aiModelSelect = document.getElementById("aiModelSelect");
-const aiManualModelInput = document.getElementById("aiManualModelInput");
-const aiSettingsFeedback = document.getElementById("aiSettingsFeedback");
-const testAiConfigBtn = document.getElementById("testAiConfigBtn");
-const saveAiConfigBtn = document.getElementById("saveAiConfigBtn");
 
 // Elements chọn request & phương án lấy đề
 const requestSection = document.getElementById("requestSection");
@@ -96,12 +79,7 @@ let CURRENT_REQUESTS = [];
 let CURRENT_MODE = "auto";
 let CURRENT_SELECTED_ID = null;
 let CURRENT_AI_ANSWERS = null;
-
 let CURRENT_AI_CONFIG = null;
-let FORM_AUTH_TYPE = "bearer";
-let LOADED_MODELS = [];
-let LAST_TEST_OK_AT = null;
-let IS_SETTINGS_OPEN = false;
 
 async function getActiveTab() {
     const tabs = await chrome.tabs.query({
@@ -145,96 +123,46 @@ function escapeHtml(text) {
 }
 
 /* ===================================================
-   CHUYỂN ĐỔI MÀN HÌNH CHÍNH / CÀI ĐẶT AI GATEWAY
+   MỞ TAB CHROME CÀI ĐẶT AI GATEWAY (KHÔNG MẤT DỮ LIỆU KHI COPY/PASTE)
    =================================================== */
-function setSettingsViewOpen(open) {
-    IS_SETTINGS_OPEN = Boolean(open);
-    if (mainView) mainView.style.display = IS_SETTINGS_OPEN ? "none" : "block";
-    if (aiSettingsView) aiSettingsView.style.display = IS_SETTINGS_OPEN ? "block" : "none";
-    if (toggleSettingsViewBtn) {
-        toggleSettingsViewBtn.classList.toggle("active", IS_SETTINGS_OPEN);
+async function openAiSettingsTab(options = {}) {
+    const baseSettingsUrl = chrome.runtime.getURL("settings.html");
+    const targetUrl = options.setup ? `${baseSettingsUrl}?setup=1` : baseSettingsUrl;
+
+    try {
+        const existingTabs = await chrome.tabs.query({
+            url: `${baseSettingsUrl}*`
+        });
+
+        if (existingTabs && existingTabs.length > 0) {
+            const tab = existingTabs[0];
+            await chrome.tabs.update(tab.id, { active: true, url: targetUrl });
+            if (tab.windowId !== undefined) {
+                try {
+                    await chrome.windows.update(tab.windowId, { focused: true });
+                } catch (_) {}
+            }
+            window.close();
+            return;
+        }
+
+        await chrome.tabs.create({ url: targetUrl });
+        window.close();
+    } catch (_) {
+        window.open(targetUrl, "_blank");
     }
 }
 
 if (toggleSettingsViewBtn) {
     toggleSettingsViewBtn.addEventListener("click", () => {
-        setSettingsViewOpen(!IS_SETTINGS_OPEN);
+        openAiSettingsTab();
     });
 }
 
 if (openAiSettingsInlineBtn) {
     openAiSettingsInlineBtn.addEventListener("click", () => {
-        setSettingsViewOpen(true);
+        openAiSettingsTab();
     });
-}
-
-if (backToMainBtn) {
-    backToMainBtn.addEventListener("click", () => {
-        setSettingsViewOpen(false);
-    });
-}
-
-/* ===================================================
-   CÀI ĐẶT AI GATEWAY (PROVIDER, AUTH, MODEL, TEST, SAVE)
-   =================================================== */
-function setAuthTypeUI(authType) {
-    FORM_AUTH_TYPE = authType === "api-key" ? "api-key" : "bearer";
-    if (aiAuthBearerBtn) {
-        aiAuthBearerBtn.classList.toggle("active", FORM_AUTH_TYPE === "bearer");
-    }
-    if (aiAuthApiKeyBtn) {
-        aiAuthApiKeyBtn.classList.toggle("active", FORM_AUTH_TYPE === "api-key");
-    }
-}
-
-function showSettingsFeedback(type, htmlMessage) {
-    if (!aiSettingsFeedback) return;
-    aiSettingsFeedback.style.display = "block";
-    aiSettingsFeedback.className = `settings-feedback is-${type}`;
-    aiSettingsFeedback.innerHTML = htmlMessage;
-}
-
-function hideSettingsFeedback() {
-    if (!aiSettingsFeedback) return;
-    aiSettingsFeedback.style.display = "none";
-    aiSettingsFeedback.textContent = "";
-}
-
-function renderModelOptions(models, selectedModel = "") {
-    if (!aiModelSelect) return;
-    LOADED_MODELS = Array.isArray(models) ? models : [];
-
-    if (!LOADED_MODELS.length) {
-        aiModelSelect.innerHTML = `<option value="">-- Bấm Load Model hoặc nhập mã bên dưới --</option>`;
-        return;
-    }
-
-    const opts = [`<option value="">-- Chọn model (${LOADED_MODELS.length} model) --</option>`];
-    for (const m of LOADED_MODELS) {
-        const isSel = selectedModel && m === selectedModel ? "selected" : "";
-        opts.push(`<option value="${escapeHtml(m)}" ${isSel}>${escapeHtml(m)}</option>`);
-    }
-    aiModelSelect.innerHTML = opts.join("");
-}
-
-function getFormAiConfig() {
-    const provider = aiProviderSelect ? aiProviderSelect.value : "openai";
-    const baseUrl = aiBaseUrlInput ? aiBaseUrlInput.value.trim() : "";
-    const apiKey = aiApiKeyInput ? aiApiKeyInput.value.trim() : "";
-    const manualModel = aiManualModelInput ? aiManualModelInput.value.trim() : "";
-    const selectModel = aiModelSelect ? aiModelSelect.value.trim() : "";
-    const model = manualModel || selectModel;
-
-    return {
-        provider,
-        authType: FORM_AUTH_TYPE,
-        baseUrl,
-        apiKey,
-        model,
-        loadedModels: LOADED_MODELS,
-        testedAt: LAST_TEST_OK_AT,
-        updatedAt: Date.now()
-    };
 }
 
 function renderAiConfigSummary(config) {
@@ -245,7 +173,7 @@ function renderAiConfigSummary(config) {
         aiConfigSummary.className = "ai-config-summary is-empty";
         aiConfigSummary.innerHTML = `
             <i class="fa-solid fa-circle-info"></i>
-            <span>Chưa cấu hình AI Gateway. Bấm <strong>Cài đặt AI</strong> để nhập Base URL, API Key &amp; Model.</span>
+            <span>Chưa cấu hình AI Gateway. Bấm <strong>Cài đặt AI</strong> (mở tab mới) để thiết lập.</span>
         `;
         return;
     }
@@ -261,209 +189,6 @@ function renderAiConfigSummary(config) {
             <small style="opacity:.85">(${escapeHtml(authLabel)})</small>
         </span>
     `;
-}
-
-function applyConfigToForm(config) {
-    const provider = config?.provider && AI_PROVIDER_DEFAULTS[config.provider]
-        ? config.provider
-        : "openai";
-    const preset = AI_PROVIDER_DEFAULTS[provider];
-
-    if (aiProviderSelect) aiProviderSelect.value = provider;
-    setAuthTypeUI(config?.authType || preset.authType);
-
-    if (aiBaseUrlInput) {
-        aiBaseUrlInput.value = config?.baseUrl || preset.baseUrl;
-        aiBaseUrlInput.placeholder = preset.baseUrl;
-    }
-    if (aiApiKeyInput) {
-        aiApiKeyInput.value = config?.apiKey || "";
-    }
-    if (aiManualModelInput) {
-        aiManualModelInput.value = config?.model || "";
-        aiManualModelInput.placeholder = preset.placeholderModel;
-    }
-
-    renderModelOptions(config?.loadedModels || [], config?.model || "");
-    LAST_TEST_OK_AT = config?.testedAt || null;
-}
-
-if (aiProviderSelect) {
-    aiProviderSelect.addEventListener("change", () => {
-        const provider = aiProviderSelect.value;
-        const preset = AI_PROVIDER_DEFAULTS[provider] || AI_PROVIDER_DEFAULTS.openai;
-
-        const currentUrl = (aiBaseUrlInput?.value || "").trim();
-        const defaultUrls = Object.values(AI_PROVIDER_DEFAULTS).map(p => p.baseUrl);
-        if (!currentUrl || defaultUrls.includes(currentUrl)) {
-            if (aiBaseUrlInput) aiBaseUrlInput.value = preset.baseUrl;
-        }
-        if (aiBaseUrlInput) aiBaseUrlInput.placeholder = preset.baseUrl;
-        if (aiManualModelInput) aiManualModelInput.placeholder = preset.placeholderModel;
-
-        setAuthTypeUI(preset.authType);
-        hideSettingsFeedback();
-    });
-}
-
-if (aiAuthBearerBtn) {
-    aiAuthBearerBtn.addEventListener("click", () => setAuthTypeUI("bearer"));
-}
-
-if (aiAuthApiKeyBtn) {
-    aiAuthApiKeyBtn.addEventListener("click", () => setAuthTypeUI("api-key"));
-}
-
-if (toggleApiKeyBtn && aiApiKeyInput) {
-    toggleApiKeyBtn.addEventListener("click", () => {
-        const isPassword = aiApiKeyInput.type === "password";
-        aiApiKeyInput.type = isPassword ? "text" : "password";
-        const icon = toggleApiKeyBtn.querySelector("i");
-        if (icon) {
-            icon.className = isPassword ? "fa-regular fa-eye-slash" : "fa-regular fa-eye";
-        }
-    });
-}
-
-if (aiModelSelect && aiManualModelInput) {
-    aiModelSelect.addEventListener("change", () => {
-        if (aiModelSelect.value) {
-            aiManualModelInput.value = aiModelSelect.value;
-        }
-    });
-
-    aiManualModelInput.addEventListener("input", () => {
-        const val = aiManualModelInput.value.trim();
-        if (LOADED_MODELS.includes(val)) {
-            aiModelSelect.value = val;
-        } else {
-            aiModelSelect.value = "";
-        }
-    });
-}
-
-// Load danh sách model từ Gateway
-if (loadModelsBtn) {
-    loadModelsBtn.addEventListener("click", async () => {
-        const cfg = getFormAiConfig();
-        if (!cfg.baseUrl) {
-            showSettingsFeedback("error", `<i class="fa-solid fa-circle-xmark"></i> Vui lòng nhập <strong>Base URL</strong> trước.`);
-            return;
-        }
-        if (!cfg.apiKey) {
-            showSettingsFeedback("error", `<i class="fa-solid fa-circle-xmark"></i> Vui lòng nhập <strong>API Key</strong> trước.`);
-            return;
-        }
-
-        loadModelsBtn.disabled = true;
-        loadModelsBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Đang tải...`;
-        showSettingsFeedback("info", `<i class="fa-solid fa-spinner fa-spin"></i> Đang tải danh sách model từ Gateway...`);
-
-        try {
-            const res = await sendToBackground({
-                type: "SAH_AI_LOAD_MODELS",
-                config: cfg
-            });
-
-            if (!res || !res.ok) {
-                throw new Error(res?.message || "Không thể tải danh sách model.");
-            }
-
-            const preferredModel = cfg.model || res.models[0] || "";
-            renderModelOptions(res.models, preferredModel);
-            if (!cfg.model && preferredModel && aiManualModelInput) {
-                aiManualModelInput.value = preferredModel;
-            }
-
-            showSettingsFeedback(
-                "success",
-                `<i class="fa-solid fa-circle-check"></i> Đã tải thành công <strong>${res.models.length} model</strong>.`
-            );
-        } catch (err) {
-            showSettingsFeedback(
-                "error",
-                `<i class="fa-solid fa-circle-xmark"></i> Lỗi Load Model: ${escapeHtml(err.message)}<br><small>Bạn vẫn có thể nhập mã model thủ công ở ô bên dưới.</small>`
-            );
-        } finally {
-            loadModelsBtn.disabled = false;
-            loadModelsBtn.innerHTML = `<i class="fa-solid fa-rotate"></i> Load Model`;
-        }
-    });
-}
-
-// Test thử kết nối Gateway
-if (testAiConfigBtn) {
-    testAiConfigBtn.addEventListener("click", async () => {
-        const cfg = getFormAiConfig();
-        if (!cfg.baseUrl || !cfg.apiKey || !cfg.model) {
-            showSettingsFeedback(
-                "error",
-                `<i class="fa-solid fa-circle-xmark"></i> Vui lòng điền đủ <strong>Base URL</strong>, <strong>API Key</strong> và <strong>Mã Model</strong> trước khi test.`
-            );
-            return;
-        }
-
-        testAiConfigBtn.disabled = true;
-        testAiConfigBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Đang test...`;
-        showSettingsFeedback("info", `<i class="fa-solid fa-spinner fa-spin"></i> Đang gửi yêu cầu kiểm tra kết nối tới <strong>${escapeHtml(cfg.model)}</strong>...`);
-
-        try {
-            const res = await sendToBackground({
-                type: "SAH_AI_TEST_CONFIG",
-                config: cfg
-            });
-
-            if (!res || !res.ok) {
-                throw new Error(res?.message || "Kết nối thất bại.");
-            }
-
-            LAST_TEST_OK_AT = Date.now();
-            showSettingsFeedback(
-                "success",
-                `<i class="fa-solid fa-circle-check"></i> <strong>Test thành công!</strong> (${res.latencyMs}ms)<br>` +
-                `Model: <strong>${escapeHtml(res.model || cfg.model)}</strong> • Phản hồi: <em>${escapeHtml(res.reply || "OK")}</em><br>` +
-                `<small>Bấm <strong>Lưu cài đặt</strong> để dùng cho các lần sau.</small>`
-            );
-        } catch (err) {
-            LAST_TEST_OK_AT = null;
-            showSettingsFeedback(
-                "error",
-                `<i class="fa-solid fa-circle-xmark"></i> <strong>Test thất bại:</strong> ${escapeHtml(err.message)}`
-            );
-        } finally {
-            testAiConfigBtn.disabled = false;
-            testAiConfigBtn.innerHTML = `<i class="fa-solid fa-vial"></i> Test thử`;
-        }
-    });
-}
-
-// Lưu cài đặt AI Gateway vào chrome.storage.local
-if (saveAiConfigBtn) {
-    saveAiConfigBtn.addEventListener("click", async () => {
-        const cfg = getFormAiConfig();
-        if (!cfg.baseUrl || !cfg.apiKey || !cfg.model) {
-            showSettingsFeedback(
-                "error",
-                `<i class="fa-solid fa-circle-xmark"></i> Cần nhập đủ <strong>Base URL</strong>, <strong>API Key</strong> và <strong>Mã Model</strong> để lưu.`
-            );
-            return;
-        }
-
-        try {
-            await chrome.storage.local.set({ [AI_CONFIG_KEY]: cfg });
-            CURRENT_AI_CONFIG = cfg;
-            renderAiConfigSummary(cfg);
-            showSettingsFeedback(
-                "success",
-                `<i class="fa-solid fa-check"></i> <strong>Đã lưu cấu hình AI!</strong> Quay lại màn hình chính và bấm <strong>Hỏi AI</strong> để sử dụng ngay.`
-            );
-        } catch (err) {
-            showSettingsFeedback(
-                "error",
-                `<i class="fa-solid fa-circle-xmark"></i> Không thể lưu cấu hình: ${escapeHtml(err.message)}`
-            );
-        }
-    });
 }
 
 /* ===================================================
@@ -508,11 +233,7 @@ function renderAiJobStatus(job) {
 if (askAiBtn) {
     askAiBtn.addEventListener("click", async () => {
         if (!CURRENT_AI_CONFIG || !CURRENT_AI_CONFIG.baseUrl || !CURRENT_AI_CONFIG.apiKey || !CURRENT_AI_CONFIG.model) {
-            setSettingsViewOpen(true);
-            showSettingsFeedback(
-                "info",
-                `<i class="fa-solid fa-circle-info"></i> Hãy nhập cấu hình Gateway AI, bấm <strong>Test thử</strong> rồi <strong>Lưu cài đặt</strong> trước khi Hỏi AI.`
-            );
+            await openAiSettingsTab({ setup: true });
             return;
         }
 
@@ -1282,7 +1003,6 @@ try {
             }
 
             CURRENT_AI_CONFIG = res?.[AI_CONFIG_KEY] || null;
-            applyConfigToForm(CURRENT_AI_CONFIG);
             renderAiConfigSummary(CURRENT_AI_CONFIG);
 
             if (res?.[AI_JOB_KEY]) {

@@ -80,9 +80,12 @@ on-luyen/
 ├── background.js       # Service Worker xử lý AI API Gateway & job chạy ngầm
 ├── interceptor.js      # Hook Fetch/XHR thụ động (MAIN world)
 ├── content.js          # Quét đề, tạo prompt, viewer, áp dụng đáp án & highlight
-├── popup.html          # Giao diện Popup & màn hình Cài đặt AI riêng
+├── popup.html          # Giao diện Popup chính
 ├── popup.css           # Giao diện 2D phẳng (Flat UI)
-├── popup.js            # Logic điều khiển Popup, Cài đặt AI & Hỏi AI
+├── popup.js            # Logic điều khiển Popup & Hỏi AI
+├── settings.html       # Tab cài đặt AI Gateway riêng (tránh mất dữ liệu khi copy/paste)
+├── settings.css        # Style 2D phẳng cho trang Cài đặt AI
+├── settings.js         # Logic Load Model, Test thử & Lưu cấu hình AI
 ├── icon.png            # Biểu tượng tiện ích
 └── README.md           # Tài liệu hướng dẫn dự án
 ```

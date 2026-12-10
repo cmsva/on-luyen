@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cài đặt AI Gateway — OnLuyen AI Assistant</title>
+    <link rel="icon" type="image/png" href="icon.png">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+<div class="page">
+    <div class="container">
+        <div class="topbar">
+            <div class="brand">
+                <img src="icon.png" alt="OnLuyen AI Assistant" class="brand-logo">
+                <div>
+                    <h1>Cài đặt AI Gateway</h1>
+                    <p>OnLuyen AI Assistant • Mở dạng tab riêng để thoải mái copy/paste không bị mất dữ liệu</p>
+                </div>
+            </div>
+            <div id="savedBadge" class="saved-badge is-empty">
+                <i class="fa-solid fa-circle-info"></i> Chưa lưu cấu hình
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="grid-2">
+                <!-- Kiểu API -->
+                <div class="form-group">
+                    <label class="form-label" for="aiProviderSelect">Kiểu API (Provider)</label>
+                    <select id="aiProviderSelect" class="form-control">
+                        <option value="openai">OpenAI (OpenAI-Compatible)</option>
+                        <option value="anthropic">Anthropic (Claude Messages)</option>
+                        <option value="deepseek">DeepSeek</option>
+                        <option value="minimax">MiniMax</option>
+                    </select>
+                </div>
+
+                <!-- Kiểu xác thực -->
+                <div class="form-group">
+                    <label class="form-label">Kiểu xác thực (Auth Header)</label>
+                    <div class="auth-switch">
+                        <button type="button" id="aiAuthBearerBtn" class="auth-opt active" data-auth="bearer">
+                            <i class="fa-solid fa-key"></i> Bearer Token
+                        </button>
+                        <button type="button" id="aiAuthApiKeyBtn" class="auth-opt" data-auth="api-key">
+                            <i class="fa-solid fa-shield-halved"></i> API-Key (x-api-key)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Base URL -->
+            <div class="form-group">
+                <label class="form-label" for="aiBaseUrlInput">Base URL (API Gateway / Endpoint)</label>
+                <input
+                    id="aiBaseUrlInput"
+                    type="text"
+                    class="form-control"
+                    placeholder="https://api.openai.com/v1"
+                    autocomplete="off"
+                >
+                <div class="field-help">Hỗ trợ cả URL có <code>/v1</code> hoặc domain gốc Gateway (tự động ghép endpoint phù hợp).</div>
+            </div>
+
+            <!-- API Key -->
+            <div class="form-group">
+                <label class="form-label" for="aiApiKeyInput">API Key</label>
+                <div class="input-with-btn">
+                    <input
+                        id="aiApiKeyInput"
+                        type="password"
+                        class="form-control"
+                        placeholder="sk-..."
+                        autocomplete="off"
+                    >
+                    <button type="button" id="toggleApiKeyBtn" class="input-action-btn" title="Hiện / Ẩn API Key">
+                        <i class="fa-regular fa-eye"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <!-- Load Model & Dropdown -->
+            <div class="form-group">
+                <div class="form-label-row">
+                    <label class="form-label" for="aiModelSelect" style="margin-bottom:0">Danh sách Model từ Gateway</label>
+                    <button type="button" id="loadModelsBtn" class="btn-inline">
+                        <i class="fa-solid fa-rotate"></i> Load Model
+                    </button>
+                </div>
+                <select id="aiModelSelect" class="form-control">
+                    <option value="">-- Bấm Load Model hoặc nhập mã model thủ công bên dưới --</option>
+                </select>
+            </div>
+
+            <!-- Nhập mã Model thủ công -->
+            <div class="form-group">
+                <label class="form-label" for="aiManualModelInput">Mã Model sử dụng (chọn trên hoặc nhập thủ công)</label>
+                <input
+                    id="aiManualModelInput"
+                    type="text"
+                    class="form-control"
+                    placeholder="vd: gpt-4o-mini, claude-sonnet-4-5, deepseek-chat, MiniMax-M1..."
+                    autocomplete="off"
+                >
+            </div>
+
+            <!-- Feedback Test / Save -->
+            <div id="aiSettingsFeedback" class="settings-feedback" style="display:none;"></div>
+
+            <!-- Actions -->
+            <div class="actions-row">
+                <button type="button" id="testAiConfigBtn" class="btn btn-secondary">
+                    <i class="fa-solid fa-vial"></i> Test thử kết nối
+                </button>
+                <button type="button" id="saveAiConfigBtn" class="btn btn-teal">
+                    <i class="fa-solid fa-floppy-disk"></i> Lưu cài đặt
+                </button>
+            </div>
+        </div>
+
+        <div class="info-cards">
+            <div class="info-box">
+                <i class="fa-solid fa-database"></i>
+                <div>
+                    <strong>Lưu trữ cục bộ an toàn</strong>
+                    <span>Cấu hình được lưu trong <code>chrome.storage.local</code> trên trình duyệt của bạn. Sau khi lưu xong, chỉ cần mở popup và bấm <strong>Hỏi AI</strong>.</span>
+                </div>
+            </div>
+
+            <div class="info-box info-box-rent">
+                <i class="fa-solid fa-bolt"></i>
+                <div>
+                    <strong>Thuê API AI tốc độ cao</strong>
+                    <span>Chưa có API Key hoặc cần Gateway ổn định nhiều model? Thuê trực tiếp tại <a href="https://hoangandev.com" target="_blank" rel="noopener noreferrer">hoangandev.com</a>.</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <span>© 2026 <strong>Vũ Hoàng An</strong> — OnLuyen AI Assistant</span>
+            <button type="button" id="closeTabBtn" class="btn-link">Đóng tab này</button>
+        </div>
+    </div>
+</div>
+
+<script src="settings.js"></script>
+</body>
+</html>
