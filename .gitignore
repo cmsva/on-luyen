@@ -1,0 +1,12 @@
+# Backup & temporary files
+*.bak
+*.log
+*.tmp
+append_patch.ps1
+auto_patch_code.txt
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

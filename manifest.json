@@ -1,0 +1,64 @@
+{
+  "manifest_version": 3,
+  "name": "OnLuyen AI Assistant",
+  "short_name": "OnLuyen AI",
+  "version": "1.5.0",
+  "description": "Trợ lý học tập AI cho Google Chrome: thu thập câu hỏi qua Network/DOM, kết nối AI API Gateway (OpenAI, Anthropic, DeepSeek, MiniMax), tự động nạp đáp án và khôi phục highlight thông minh.",
+  "author": "Vũ Hoàng An",
+  "homepage_url": "https://hoangandev.com",
+  "icons": {
+    "16": "icon.png",
+    "48": "icon.png",
+    "128": "icon.png"
+  },
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "storage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "OnLuyen AI Assistant",
+    "default_popup": "popup.html",
+    "default_icon": "icon.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "interceptor.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "interceptor.js",
+        "icon.png"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
+}

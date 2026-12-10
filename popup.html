@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OnLuyen AI Assistant</title>
+    <!-- Font Awesome 6.5.1 CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+
+<div class="app">
+    <div class="header">
+        <div class="header-left">
+            <img src="icon.png" alt="OnLuyen AI Assistant" class="logo-img">
+            <div>
+                <div class="title">
+                    OnLuyen AI Assistant
+                    <span class="stealth-tag"><i class="fa-solid fa-shield-halved"></i> Ẩn danh</span>
+                </div>
+                <div class="subtitle">Trợ lý học tập AI • hoangandev.com</div>
+            </div>
+        </div>
+        <button id="toggleSettingsViewBtn" class="icon-btn" title="Cài đặt AI Gateway">
+            <i class="fa-solid fa-gear"></i>
+        </button>
+    </div>
+
+    <!-- ===================================================
+         MÀN HÌNH CHÍNH
+         =================================================== -->
+    <div id="mainView">
+        <div class="card">
+            <div class="card-title">Trạng thái (Không Auto-Quét)</div>
+            <div id="status" class="status">Đang kết nối...</div>
+        </div>
+
+        <!-- Khối Hỏi AI trực tiếp qua Gateway -->
+        <div class="card ai-quick-card" id="aiQuickCard">
+            <div class="card-header-row">
+                <div class="card-title" style="margin-bottom:0">
+                    <i class="fa-solid fa-microchip" style="color:#0d9488"></i> Hỏi AI trực tiếp (API Gateway)
+                </div>
+                <button id="openAiSettingsInlineBtn" class="btn-text" title="Cấu hình AI Gateway">
+                    <i class="fa-solid fa-sliders"></i> Cài đặt AI
+                </button>
+            </div>
+
+            <div id="aiConfigSummary" class="ai-config-summary is-empty">
+                <i class="fa-solid fa-circle-info"></i>
+                <span>Chưa cấu hình AI Gateway. Bấm <strong>Cài đặt AI</strong> để thiết lập.</span>
+            </div>
+
+            <button id="askAiBtn" class="btn btn-teal">
+                <i class="fa-solid fa-play"></i> Bắt đầu — Hỏi AI & Tự nạp đáp án
+            </button>
+
+            <div id="aiJobStatus" class="ai-job-status" style="display:none;"></div>
+        </div>
+
+        <!-- Khối Chọn Request & Phương án lấy đề bài -->
+        <div class="card" id="requestSection" style="display:none">
+            <div class="card-header-row">
+                <div class="card-title" style="margin-bottom:0">Phương án lấy đề bài</div>
+                <div class="mode-switch">
+                    <button id="modeAutoBtn" class="mode-btn active" title="Tự động chọn gói tin có nhiều câu hỏi nhất"><i class="fa-solid fa-bolt"></i> Tự động</button>
+                    <button id="modeManualBtn" class="mode-btn" title="Tự chọn request theo ý bạn"><i class="fa-solid fa-hand-pointer"></i> Thủ công</button>
+                </div>
+            </div>
+
+            <div id="autoModeBox" class="mode-box">
+                <div class="mode-desc">
+                    Tự động chọn request có <strong>nhiều câu hỏi nhất</strong>.
+                </div>
+                <div id="autoActiveBadge" class="active-badge">Chưa có request</div>
+            </div>
+
+            <div id="manualModeBox" class="mode-box" style="display:none">
+                <label for="requestSelect" class="req-label">Chọn request trong danh sách đã bắt:</label>
+                <div class="select-wrapper">
+                    <select id="requestSelect" class="req-select">
+                        <option value="">-- Chưa có request --</option>
+                    </select>
+                </div>
+                <div id="selectedReqInfo" class="req-info"></div>
+            </div>
+
+            <div class="pref-actions" id="prefActions">
+                <button id="savePrefBtn" class="btn-text" title="Lưu tùy chọn chế độ"><i class="fa-solid fa-floppy-disk"></i> Lưu cài đặt</button>
+                <span id="saveStatus" class="save-status"></span>
+            </div>
+        </div>
+
+        <div class="btn-group">
+            <button id="openBtn" class="btn btn-primary">
+                <i class="fa-solid fa-rocket"></i> Mở trợ lý AI
+            </button>
+
+            <button id="scanNetBtn" class="btn btn-network">
+                <i class="fa-solid fa-tower-broadcast"></i> Quét Network (Fetch / XHR)
+            </button>
+
+            <button id="scanDomBtn" class="btn btn-secondary">
+                <i class="fa-solid fa-magnifying-glass"></i> Quét giao diện trang (DOM)
+            </button>
+
+            <button id="togglePasteBtn" class="btn btn-outline">
+                <i class="fa-solid fa-paste"></i> Dán JSON Network thủ công
+            </button>
+        </div>
+
+        <!-- Khối Nạp kết quả AI & Điền bài thi tự động -->
+        <div class="card" id="aiResultSection" style="margin-top:12px;">
+            <div class="card-header-row">
+                <div class="card-title" style="margin-bottom:0">
+                    <i class="fa-solid fa-wand-magic-sparkles" style="color:#0d9488"></i> Nạp kết quả AI & Điền bài
+                </div>
+                <button id="toggleAiBoxBtn" class="btn-text" title="Ẩn/Hiện khung nhập">
+                    <i class="fa-solid fa-chevron-down" id="toggleAiIcon"></i>
+                </button>
+            </div>
+
+            <div id="aiInputContainer" class="ai-input-box" style="margin-top:8px;">
+                <textarea id="aiJsonTextarea" class="ai-json-area" placeholder='Dán kết quả JSON từ AI vào đây (ví dụ: [ { "number": 1, "answer": "B" }, ... ])'></textarea>
+                <div class="ai-btn-row">
+                    <button id="loadAiBtn" class="btn btn-primary btn-sm">
+                        <i class="fa-solid fa-circle-arrow-down"></i> Nạp kết quả AI
+                    </button>
+                    <button id="pasteClipboardBtn" class="btn btn-outline btn-sm" title="Dán nhanh từ Clipboard">
+                        <i class="fa-regular fa-clipboard"></i> Dán nhanh
+                    </button>
+                </div>
+                <label class="auto-apply-row" for="autoApplyAiToggle">
+                    <span>
+                        <strong>Tự động chọn vào bài</strong>
+                        <small>Nạp kết quả xong sẽ chọn ngay và tô vàng đáp án.</small>
+                    </span>
+                    <input id="autoApplyAiToggle" type="checkbox" checked>
+                </label>
+            </div>
+
+            <!-- Khung xem trước đáp án sau khi nạp -->
+            <div id="aiPreviewBox" class="ai-preview-box" style="display:none;">
+                <div class="ai-preview-header">
+                    <span id="aiAnswerBadge" class="badge-count"><i class="fa-solid fa-check"></i> Đã sẵn sàng</span>
+                    <button id="clearAiBtn" class="btn-text" title="Xóa kết quả"><i class="fa-solid fa-trash-can"></i> Xóa</button>
+                </div>
+                <div id="aiAnswerList" class="ai-answer-list">
+                    <!-- Danh sách đáp án tóm tắt -->
+                </div>
+
+                <button id="applyAnswersBtn" class="btn btn-apply">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    Áp dụng đáp án vào bài làm
+                </button>
+
+                <div id="applyModeBox" class="apply-mode-box" style="display:none;">
+                    <div class="apply-mode-title">
+                        Chọn phương thức áp dụng
+                    </div>
+
+                    <button id="applyDefaultBtn" class="apply-mode-item">
+                        <div class="apply-mode-icon">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        </div>
+
+                        <div class="apply-mode-content">
+                            <strong>Default</strong>
+                            <span>Chọn đáp án như phiên bản hiện tại</span>
+                        </div>
+                    </button>
+
+                    <button id="applyV1Btn" class="apply-mode-item version1">
+                        <div class="apply-mode-icon">
+                            <i class="fa-solid fa-forward-step"></i>
+                        </div>
+
+                        <div class="apply-mode-content">
+                            <strong>Version 1</strong>
+                            <span>Chọn đáp án → Trả lời → tự sang câu tiếp theo</span>
+                        </div>
+                    </button>
+                </div>
+
+                <div class="ai-disclaimer-notice">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                    <div>Đây là kết quả của trí tuệ nhân tạo, hãy kiểm tra kĩ nếu sai! Chúc các em một ngày tốt lành.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Khung dán JSON Network -->
+        <div id="pasteBox" class="paste-box" style="display:none">
+            <div class="paste-title"><i class="fa-solid fa-code"></i> Dán JSON phản hồi mạng</div>
+            <textarea id="jsonInput" placeholder='Dán chuỗi JSON từ Network tab { "success": true, "data": { ... } } vào đây...'></textarea>
+            <button id="submitJsonBtn" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-check"></i> Nạp dữ liệu & Mở trợ lý
+            </button>
+        </div>
+
+        <div class="note">
+            <i class="fa-solid fa-shield-halved"></i> Chế độ ẩn danh bật: Không can thiệp DOM, chỉ quét khi bấm nút.
+        </div>
+    </div>
+
+    <!-- ===================================================
+         MÀN HÌNH CÀI ĐẶT AI GATEWAY RIÊNG
+         =================================================== -->
+    <div id="aiSettingsView" style="display:none;">
+        <div class="card settings-card">
+            <div class="settings-topbar">
+                <button id="backToMainBtn" class="btn-back">
+                    <i class="fa-solid fa-arrow-left"></i> Quay lại
+                </button>
+                <div class="settings-title">
+                    <i class="fa-solid fa-sliders"></i> Cài đặt AI Gateway
+                </div>
+            </div>
+
+            <!-- Kiểu API -->
+            <div class="form-group">
+                <label class="form-label" for="aiProviderSelect">Kiểu API (Provider)</label>
+                <select id="aiProviderSelect" class="form-control">
+                    <option value="openai">OpenAI (OpenAI-Compatible)</option>
+                    <option value="anthropic">Anthropic (Claude Messages)</option>
+                    <option value="deepseek">DeepSeek</option>
+                    <option value="minimax">MiniMax</option>
+                </select>
+            </div>
+
+            <!-- Kiểu xác thực -->
+            <div class="form-group">
+                <label class="form-label">Kiểu xác thực (Auth Header)</label>
+                <div class="auth-switch">
+                    <button type="button" id="aiAuthBearerBtn" class="auth-opt active" data-auth="bearer">
+                        <i class="fa-solid fa-key"></i> Bearer Token
+                    </button>
+                    <button type="button" id="aiAuthApiKeyBtn" class="auth-opt" data-auth="api-key">
+                        <i class="fa-solid fa-shield-keyhole"></i> API-Key (x-api-key)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Base URL -->
+            <div class="form-group">
+                <label class="form-label" for="aiBaseUrlInput">Base URL (Gateway / Endpoint)</label>
+                <input
+                    id="aiBaseUrlInput"
+                    type="text"
+                    class="form-control"
+                    placeholder="https://api.openai.com/v1"
+                    autocomplete="off"
+                >
+            </div>
+
+            <!-- API Key -->
+            <div class="form-group">
+                <label class="form-label" for="aiApiKeyInput">API Key</label>
+                <div class="input-with-btn">
+                    <input
+                        id="aiApiKeyInput"
+                        type="password"
+                        class="form-control"
+                        placeholder="sk-..."
+                        autocomplete="off"
+                    >
+                    <button type="button" id="toggleApiKeyBtn" class="input-action-btn" title="Hiện / Ẩn API Key">
+                        <i class="fa-regular fa-eye"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Load Model & Dropdown -->
+            <div class="form-group">
+                <div class="form-label-row">
+                    <label class="form-label" for="aiModelSelect" style="margin-bottom:0">Danh sách Model</label>
+                    <button type="button" id="loadModelsBtn" class="btn-inline">
+                        <i class="fa-solid fa-rotate"></i> Load Model
+                    </button>
+                </div>
+                <select id="aiModelSelect" class="form-control">
+                    <option value="">-- Bấm Load Model hoặc nhập mã bên dưới --</option>
+                </select>
+            </div>
+
+            <!-- Nhập mã Model thủ công -->
+            <div class="form-group">
+                <label class="form-label" for="aiManualModelInput">Mã Model sử dụng (chọn trên hoặc nhập thủ công)</label>
+                <input
+                    id="aiManualModelInput"
+                    type="text"
+                    class="form-control"
+                    placeholder="vd: gpt-4o-mini, claude-sonnet-4-5, deepseek-chat..."
+                    autocomplete="off"
+                >
+            </div>
+
+            <!-- Kết quả Test / Trạng thái -->
+            <div id="aiSettingsFeedback" class="settings-feedback" style="display:none;"></div>
+
+            <!-- Nút Test thử & Lưu -->
+            <div class="settings-actions">
+                <button type="button" id="testAiConfigBtn" class="btn btn-secondary">
+                    <i class="fa-solid fa-vial"></i> Test thử
+                </button>
+                <button type="button" id="saveAiConfigBtn" class="btn btn-teal">
+                    <i class="fa-solid fa-floppy-disk"></i> Lưu cài đặt
+                </button>
+            </div>
+
+            <div class="settings-hint">
+                <i class="fa-solid fa-database"></i>
+                <span>Cấu hình được lưu cục bộ tại <code>chrome.storage.local</code>. Sau khi lưu, lần dùng sau chỉ cần bấm <strong>Hỏi AI</strong> ở màn hình chính.</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="developer-footer">
+        <i class="fa-solid fa-code"></i> Developer By <strong>Vũ Hoàng An</strong>
+    </div>
+</div>
+
+<script src="popup.js"></script>
+
+</body>
+</html>
